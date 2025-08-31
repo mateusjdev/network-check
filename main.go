@@ -39,8 +39,14 @@ func (mq *MessageQueue) Notify(msg string) {
 	mq.Dispatch()
 }
 
-func isIpTypeRoutable(ip string) bool {
-	return !strings.HasPrefix(ip, "127.") && !strings.HasPrefix(ip, "fe80::")
+func isNonLoopbackOrLinkLocal(ipStr string) bool {
+	ip := net.ParseIP(ipStr)
+
+	if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
+		return false
+	}
+
+	return true
 }
 
 func checkNewIpAddresses(mq *MessageQueue, interfaceName string) []string {
@@ -61,7 +67,7 @@ func checkNewIpAddresses(mq *MessageQueue, interfaceName string) []string {
 			fields := strings.Fields(line)
 			if len(fields) > 1 {
 				ip := strings.Split(fields[1], "/")[0]
-				if isIpTypeRoutable(ip) {
+				if isNonLoopbackOrLinkLocal(ip) {
 					ips = append(ips, ip)
 				}
 			}
