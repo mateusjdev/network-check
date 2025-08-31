@@ -1,0 +1,3 @@
+interface = "eth0"
+destinationDomainNames = [ "google.com" ]
+dnsList = [ "example.com" ]
