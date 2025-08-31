@@ -1,10 +1,8 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"net"
-	"os"
 	"os/exec"
 	"strings"
 
@@ -80,26 +78,19 @@ func checkNewIpAddresses(mq *MessageQueue, interfaceName string) []string {
 }
 
 func checkOldIpAddresses(mq *MessageQueue) []string {
-	filePath := "/tmp/ips_antigos.txt"
-	file, err := os.Open(filePath)
-	if err != nil {
-		mq.Notify("Não foi possível ler os IPs antigos: " + err.Error())
-		return []string{}
-	}
-	defer file.Close()
-
-	var ips []string
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line != "" {
-			ips = append(ips, line)
+	viperTmp := viper.New()
+	viperTmp.AddConfigPath("/var/tmp/")
+	viperTmp.SetConfigType("json")
+	viperTmp.SetConfigName("network-check.tmp")
+	if err := viperTmp.ReadInConfig(); err != nil {
+		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
+			mq.Notify("O arquivo temporário não existe!")
+		} else {
+			panic(fmt.Errorf("fatal error config file: %w", err))
 		}
 	}
 
-	if err := scanner.Err(); err != nil {
-		mq.Notify("Erro ao ler o arquivo de IPs antigos: " + err.Error())
-	}
+	ips := viperTmp.GetStringSlice("ips")
 
 	if len(ips) == 0 {
 		mq.Notify("Não há IPs antigos no arquivo.")
@@ -145,7 +136,6 @@ func checkIpVersion(ip string) IpVersion {
 	if parsedIP.To4() != nil {
 		return IP_v4
 	}
-	// parsedIP.To16()
 	return IP_v6
 }
 
@@ -207,7 +197,7 @@ func main() {
 	// TODO: xdg_config || .config
 	if err := viperCfg.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
-			// Config file not found; ignore error if desired
+			// ignore error
 		} else {
 			panic(fmt.Errorf("fatal error config file: %w", err))
 		}
