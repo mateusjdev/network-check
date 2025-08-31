@@ -9,17 +9,50 @@ import (
 	"strings"
 )
 
+type IpVersion int
+
+const (
+	IP_v4 IpVersion = iota + 4
+	IP_vINVALID
+	IP_v6
+)
+
+var ipVersion = map[IpVersion]string{
+	IP_v4:       "v4",
+	IP_vINVALID: "Invalid",
+	IP_v6:       "v6",
+}
+
 type MessageQueue struct {
 	messages []string
 }
 
-func (mq *MessageQueue) Notify(msg string) {
-	mq.messages = append(mq.messages, msg)
-	fmt.Println("🔔", msg)
+func (mq *MessageQueue) Dispatch() {
+	for _, msg := range mq.messages {
+		fmt.Println("🔔", msg)
+	}
+	mq.messages = nil
 }
 
-func verificarEndereçosIp(mq *MessageQueue) []string {
-	cmd := exec.Command("ip", "addr", "show")
+func (mq *MessageQueue) Notify(msg string) {
+	mq.messages = append(mq.messages, msg)
+	mq.Dispatch()
+}
+
+// TODO: Create Dispatch()
+
+// TODO: Read from config
+const INTERFACE string = "eth0"
+
+// const INTERFACE string = "enp8s0"
+const REACH string = "google.com"
+
+func isIpTypeRoutable(ip string) bool {
+	return !strings.HasPrefix(ip, "127.") && !strings.HasPrefix(ip, "fe80::")
+}
+
+func checkNewIpAddresses(mq *MessageQueue) []string {
+	cmd := exec.Command("ip", "addr", "show", INTERFACE)
 	output, err := cmd.Output()
 	if err != nil {
 		mq.Notify("Erro ao executar comando 'ip addr show': " + err.Error())
@@ -31,12 +64,12 @@ func verificarEndereçosIp(mq *MessageQueue) []string {
 
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "inet ") {
+		if strings.HasPrefix(line, "inet") {
 			// Exemplo: inet 192.168.0.101/24 brd 192.168.0.255 scope global dynamic enp3s0
 			fields := strings.Fields(line)
 			if len(fields) > 1 {
 				ip := strings.Split(fields[1], "/")[0]
-				if !strings.HasPrefix(ip, "127.") { // Ignora loopback
+				if isIpTypeRoutable(ip) {
 					ips = append(ips, ip)
 				}
 			}
@@ -52,7 +85,7 @@ func verificarEndereçosIp(mq *MessageQueue) []string {
 	return ips
 }
 
-func lerIpsAntigos(mq *MessageQueue) []string {
+func checkOldIpAddresses(mq *MessageQueue) []string {
 	filePath := "/tmp/ips_antigos.txt"
 	file, err := os.Open(filePath)
 	if err != nil {
@@ -110,9 +143,28 @@ func verificarDiferença(newIps, oldIps []string, mq *MessageQueue) {
 	}
 }
 
-func verificarConexao(ips []string, mq *MessageQueue) {
+func checkIpVersion(ip string) IpVersion {
+	parsedIP := net.ParseIP(ip)
+	if parsedIP == nil {
+		return IP_vINVALID
+	}
+	if parsedIP.To4() != nil {
+		return IP_v4
+	}
+	// parsedIP.To16()
+	return IP_v6
+}
+
+func checkIpConnection(ips []string, mq *MessageQueue) {
 	for _, ip := range ips {
-		err := exec.Command("ping", "-c", "1", ip).Run()
+		var cmd *exec.Cmd
+		switch checkIpVersion(ip) {
+		case IP_v4:
+			cmd = exec.Command("ping", "-I", ip, "-4", "-c", "1", "-W", "2", REACH)
+		case IP_v6:
+			cmd = exec.Command("ping", "-I", ip, "-6", "-c", "1", "-W", "2", REACH)
+		}
+		err := cmd.Run()
 		if err != nil {
 			mq.Notify("IP não utilizável: " + ip)
 		}
@@ -148,10 +200,10 @@ func verificarDns(dnsList []string, ips []string, mq *MessageQueue) {
 
 func main() {
 	messageQueue := MessageQueue{}
-	newIps := verificarEndereçosIp(&messageQueue)
-	oldIps := lerIpsAntigos(&messageQueue)
+	newIps := checkNewIpAddresses(&messageQueue)
+	oldIps := checkOldIpAddresses(&messageQueue)
 	verificarDiferença(newIps, oldIps, &messageQueue)
-	verificarConexao(newIps, &messageQueue)
-	dnsList := []string{"google.com", "cloudflare.com"}
+	checkIpConnection(newIps, &messageQueue)
+	dnsList := []string{"redacted.com"}
 	verificarDns(dnsList, newIps, &messageQueue)
 }
