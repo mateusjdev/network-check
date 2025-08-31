@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/spf13/viper"
 )
 
 type IpVersion int
@@ -17,11 +19,11 @@ const (
 	IP_v6
 )
 
-var ipVersion = map[IpVersion]string{
-	IP_v4:       "v4",
-	IP_vINVALID: "Invalid",
-	IP_v6:       "v6",
-}
+const (
+	CFG_INTERFACE        = "interface"
+	CFG_DEST_DOMAIN_NAME = "destinationDomainNames"
+	CFG_DNS_LIST         = "dnsList"
+)
 
 type MessageQueue struct {
 	messages []string
@@ -39,20 +41,12 @@ func (mq *MessageQueue) Notify(msg string) {
 	mq.Dispatch()
 }
 
-// TODO: Create Dispatch()
-
-// TODO: Read from config
-const INTERFACE string = "eth0"
-
-// const INTERFACE string = "enp8s0"
-const REACH string = "google.com"
-
 func isIpTypeRoutable(ip string) bool {
 	return !strings.HasPrefix(ip, "127.") && !strings.HasPrefix(ip, "fe80::")
 }
 
-func checkNewIpAddresses(mq *MessageQueue) []string {
-	cmd := exec.Command("ip", "addr", "show", INTERFACE)
+func checkNewIpAddresses(mq *MessageQueue, interfaceName string) []string {
+	cmd := exec.Command("ip", "addr", "show", interfaceName)
 	output, err := cmd.Output()
 	if err != nil {
 		mq.Notify("Erro ao executar comando 'ip addr show': " + err.Error())
@@ -155,14 +149,16 @@ func checkIpVersion(ip string) IpVersion {
 	return IP_v6
 }
 
-func checkIpConnection(ips []string, mq *MessageQueue) {
+// TODO: async
+func checkIpConnection(ips []string, destDomainNames []string, mq *MessageQueue) {
+	// TODO: loop through destDomainNames
 	for _, ip := range ips {
 		var cmd *exec.Cmd
 		switch checkIpVersion(ip) {
 		case IP_v4:
-			cmd = exec.Command("ping", "-I", ip, "-4", "-c", "1", "-W", "2", REACH)
+			cmd = exec.Command("ping", "-I", ip, "-4", "-c", "1", "-W", "2", destDomainNames[0])
 		case IP_v6:
-			cmd = exec.Command("ping", "-I", ip, "-6", "-c", "1", "-W", "2", REACH)
+			cmd = exec.Command("ping", "-I", ip, "-6", "-c", "1", "-W", "2", destDomainNames[0])
 		}
 		err := cmd.Run()
 		if err != nil {
@@ -172,6 +168,10 @@ func checkIpConnection(ips []string, mq *MessageQueue) {
 }
 
 func verificarDns(dnsList []string, ips []string, mq *MessageQueue) {
+	if len(dnsList) == 0 {
+		mq.Notify("Sem domínios para verificar.")
+	}
+
 	ipSet := make(map[string]bool)
 	for _, ip := range ips {
 		ipSet[ip] = true
@@ -199,11 +199,35 @@ func verificarDns(dnsList []string, ips []string, mq *MessageQueue) {
 }
 
 func main() {
+	// TODO: Consider windows
+	viperCfg := viper.New()
+	viperCfg.SetConfigName("network-check")
+	viperCfg.SetConfigType("toml")
+	viperCfg.AddConfigPath("/usr/local/etc/")
+	// TODO: xdg_config || .config
+	if err := viperCfg.ReadInConfig(); err != nil {
+		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
+			// Config file not found; ignore error if desired
+		} else {
+			panic(fmt.Errorf("fatal error config file: %w", err))
+		}
+	}
+
+	// Config file found and successfully parsed
+
+	viperCfg.SetDefault(CFG_INTERFACE, "eth0")
+	cfgInterface := viperCfg.GetString(CFG_INTERFACE)
+
+	viperCfg.SetDefault(CFG_DEST_DOMAIN_NAME, []string{"google.com"})
+	cfgDestinationDomainNames := viperCfg.GetStringSlice(CFG_DEST_DOMAIN_NAME)
+
+	cfgDnsList := viperCfg.GetStringSlice(CFG_DNS_LIST)
+
 	messageQueue := MessageQueue{}
-	newIps := checkNewIpAddresses(&messageQueue)
+	messageQueue.Notify("Using interface: " + cfgInterface)
+	newIps := checkNewIpAddresses(&messageQueue, cfgInterface)
 	oldIps := checkOldIpAddresses(&messageQueue)
 	verificarDiferença(newIps, oldIps, &messageQueue)
-	checkIpConnection(newIps, &messageQueue)
-	dnsList := []string{"redacted.com"}
-	verificarDns(dnsList, newIps, &messageQueue)
+	checkIpConnection(newIps, cfgDestinationDomainNames, &messageQueue)
+	verificarDns(cfgDnsList, newIps, &messageQueue)
 }
