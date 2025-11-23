@@ -2,17 +2,6 @@ package internal
 
 import "fmt"
 
-var LevelEmojis = []string{
-	"💀",  // 0 Emergency
-	"🚨",  // 1 Alert
-	"🔥",  // 2 Critical
-	"❌",  // 3 Error
-	"⚠️", // 4 Warning
-	"🔔",  // 5 Notice
-	"ℹ️", // 6 Informational
-	"🐛",  // 7 Debug
-}
-
 type LogLevel int
 
 const (
@@ -29,23 +18,23 @@ const (
 func EmojiForLevel(logLevel LogLevel) string {
 	switch logLevel {
 	case 0:
-		return "💀"
+		return "[EMERG]"
 	case 1:
-		return "🚨"
+		return "[ALERT]"
 	case 2:
-		return "🔥"
+		return "[CRIT]"
 	case 3:
-		return "❌"
+		return "[ERROR]"
 	case 4:
-		return "⚠️"
+		return "[WARN]"
 	case 5:
-		return "🔔"
+		return "[NOTICE]"
 	case 6:
-		return "ℹ️"
+		return "[INFO]"
 	case 7:
-		return "🐛"
+		return "[DEBUG]"
 	default:
-		return "❓"
+		return "[!]"
 	}
 }
 
@@ -73,7 +62,7 @@ func dispatch() {
 	for _, msg := range messages {
 		for _, listener := range listeners {
 			if msg.level <= listener.GetLogLevel() {
-				listener.Notify(fmt.Sprintf("%s  %s", EmojiForLevel(msg.level), msg.message))
+				listener.Notify(fmt.Sprintf("%s %s", EmojiForLevel(msg.level), msg.message))
 			}
 		}
 	}
@@ -90,6 +79,7 @@ func Alert(mensagem string) {
 		level:   AlertLevel,
 		message: mensagem,
 	})
+	dispatch()
 }
 
 // Informações devem ser enviadas apenas para o logger

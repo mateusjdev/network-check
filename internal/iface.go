@@ -133,7 +133,7 @@ func ConferirDns(dnsList []string, ips []string) {
 		if match {
 			Info("DNS " + dns + " confere com IPs novos.")
 		} else {
-			Info("DNS " + dns + " não confere com IPs novos.")
+			Alert("DNS " + dns + " não confere com IPs novos.")
 		}
 	}
 }

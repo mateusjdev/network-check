@@ -13,7 +13,7 @@ func main() {
 	if config.TelegramBotToken != "" && config.TelegramChatID != 0 {
 		internal.AddMessageListener(
 			internal.NewTelegramListener(
-				internal.DebugLevel,
+				internal.WarningLevel,
 				config.TelegramBotToken,
 				config.TelegramChatID,
 			),
