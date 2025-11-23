@@ -1,8 +1,6 @@
 package internal
 
 import (
-	"time"
-
 	"gopkg.in/telebot.v3"
 )
 
@@ -15,10 +13,6 @@ type telegramListener struct {
 func NewTelegramListener(level LogLevel, token string, chatId int64) MessageListener {
 	pref := telebot.Settings{
 		Token: token,
-		Poller: &telebot.LongPoller{
-			Timeout: 10 * time.Second,
-			Limit:   3,
-		},
 	}
 	bot, err := telebot.NewBot(pref)
 	if err != nil {

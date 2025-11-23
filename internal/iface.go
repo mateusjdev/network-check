@@ -5,6 +5,7 @@ import (
 	"net"
 	"os/exec"
 	"strings"
+	"sync"
 )
 
 func isNonLoopbackOrLinkLocal(ipStr string) bool {
@@ -89,22 +90,40 @@ func VerificarVersaoIp(ip string) IpVersion {
 	return IP_v6
 }
 
-// TODO: async
-func VerificarConexaoIps(ips []string, destDomainNames []string) {
-	// TODO: loop through destDomainNames
-	for _, ip := range ips {
-		var cmd *exec.Cmd
-		switch VerificarVersaoIp(ip) {
-		case IP_v4:
-			cmd = exec.Command("ping", "-I", ip, "-4", "-c", "1", "-W", "2", destDomainNames[0])
-		case IP_v6:
-			cmd = exec.Command("ping", "-I", ip, "-6", "-c", "1", "-W", "2", destDomainNames[0])
-		}
-		err := cmd.Run()
-		if err != nil {
-			Info("IP não utilizável: " + ip)
-		}
+func testarIp(ip string, domainName string) {
+	var cmd *exec.Cmd
+	switch VerificarVersaoIp(ip) {
+	case IP_v4:
+		cmd = exec.Command("ping", "-I", ip, "-4", "-c", "1", "-W", "2", domainName)
+	case IP_v6:
+		cmd = exec.Command("ping", "-I", ip, "-6", "-c", "1", "-W", "2", domainName)
 	}
+	err := cmd.Run()
+	if err != nil {
+		// TODO: Add chanel here
+		InfoNoDispatch("IP não utilizável: " + ip)
+	}
+}
+
+// TODO: Add retries
+// TODO: loop through destDomainNames
+func VerificarConexaoIps(ips []string, destDomainNames []string) {
+	const maxConcurrency = 8
+
+	semaphore := make(chan struct{}, maxConcurrency)
+	wg := &sync.WaitGroup{}
+
+	for _, ip := range ips {
+		semaphore <- struct{}{} // Acquire a slot
+		wg.Add(1)
+		go func() {
+			testarIp(ip, destDomainNames[0])
+			wg.Done()
+			<-semaphore
+		}()
+	}
+	wg.Wait()
+	Dispatch()
 }
 
 func ConferirDns(dnsList []string, ips []string) {

@@ -48,13 +48,13 @@ type MessageListener interface {
 	GetLogLevel() LogLevel
 }
 
-// TODO: Criar uma queue de verdade
+// TODO: Criar uma queue de verdade + utilizar channels
 var messages = []Message{}
 var listeners = []MessageListener{}
 
 var silent = false
 
-func dispatch() {
+func Dispatch() {
 	if len(listeners) == 0 && !silent {
 		fmt.Println("Nenhum listener cadastrado, utilizando console()")
 		listeners = append(listeners, NewConsoleListener(InformationalLevel))
@@ -73,22 +73,27 @@ func AddMessageListener(listener MessageListener) {
 	listeners = append(listeners, listener)
 }
 
-// Alertas devem ser enviados ao usuário final
 func Alert(mensagem string) {
 	messages = append(messages, Message{
 		level:   AlertLevel,
 		message: mensagem,
 	})
-	dispatch()
+	Dispatch()
 }
 
-// Informações devem ser enviadas apenas para o logger
+func InfoNoDispatch(mensagem string) {
+	messages = append(messages, Message{
+		level:   InformationalLevel,
+		message: mensagem,
+	})
+}
+
 func Info(mensagem string) {
 	messages = append(messages, Message{
 		level:   InformationalLevel,
 		message: mensagem,
 	})
-	dispatch()
+	Dispatch()
 }
 
 func Error(mensagem string) {
@@ -96,5 +101,5 @@ func Error(mensagem string) {
 		level:   ErrorLevel,
 		message: mensagem,
 	})
-	dispatch()
+	Dispatch()
 }
