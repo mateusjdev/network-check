@@ -18,11 +18,11 @@ func CriarConfig() *viper.Viper {
 	return viperTmp
 }
 
-func LerIps(mq *MessageQueue) IpAddressList {
+func LerIps() IpAddressList {
 	viperTmp := CriarConfig()
 	if err := viperTmp.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
-			mq.Notify("O arquivo temporário não existe!")
+			Info("O arquivo temporário não existe!")
 		} else {
 			panic(fmt.Errorf("fatal error config file: %w", err))
 		}
@@ -31,7 +31,7 @@ func LerIps(mq *MessageQueue) IpAddressList {
 	ips := viperTmp.GetStringSlice("ips")
 
 	if len(ips) == 0 {
-		mq.Notify("Não há IPs antigos no arquivo.")
+		Info("Não há IPs antigos no arquivo.")
 	}
 
 	return ips
@@ -47,7 +47,7 @@ func SalvarIps(ips IpAddressList) error {
 	return nil
 }
 
-func VerificarDiferencaIps(newIps, oldIps []string, mq *MessageQueue) bool {
+func VerificarDiferencaIps(newIps, oldIps []string) bool {
 	newSet := make(map[string]bool)
 	oldSet := make(map[string]bool)
 
@@ -59,22 +59,22 @@ func VerificarDiferencaIps(newIps, oldIps []string, mq *MessageQueue) bool {
 	}
 
 	if len(oldIps) == 0 && len(newIps) > 0 {
-		mq.Notify("Antes não havia IPs, agora há.")
+		Info("Antes não havia IPs, agora há.")
 		return true
 	} else if len(oldIps) > 0 && len(newIps) == 0 {
-		mq.Notify("Antes havia IPs, agora não há.")
+		Info("Antes havia IPs, agora não há.")
 		return true
 	} else {
 		var alteracoes = false
 		for ip := range newSet {
 			if !oldSet[ip] {
-				mq.Notify("Novo IP detectado: " + ip)
+				Info("Novo IP detectado: " + ip)
 				alteracoes = true
 			}
 		}
 		for ip := range oldSet {
 			if !newSet[ip] {
-				mq.Notify("IP removido: " + ip)
+				Info("IP removido: " + ip)
 				alteracoes = true
 			}
 		}

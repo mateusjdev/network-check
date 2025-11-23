@@ -36,11 +36,11 @@ func VerificarInterfaceValida(iface string) error {
 	return nil
 }
 
-func VerificarEnderecosIface(mq *MessageQueue, iface string) []string {
+func VerificarEnderecosIface(iface string) []string {
 	cmd := exec.Command("ip", "addr", "show", iface)
 	output, err := cmd.Output()
 	if err != nil {
-		mq.Notify("Erro ao executar comando 'ip addr show': " + err.Error())
+		Error("Erro ao executar comando 'ip addr show': " + err.Error())
 		return []string{}
 	}
 
@@ -62,9 +62,9 @@ func VerificarEnderecosIface(mq *MessageQueue, iface string) []string {
 	}
 
 	if len(ips) == 0 {
-		mq.Notify("Nenhum IP encontrado nas interfaces Ethernet.")
+		Info("Nenhum IP encontrado nas interfaces Ethernet.")
 	} else {
-		mq.Notify(fmt.Sprintf("IPs encontrados: %v", ips))
+		Info(fmt.Sprintf("IPs encontrados: %v", ips))
 	}
 
 	return ips
@@ -90,7 +90,7 @@ func VerificarVersaoIp(ip string) IpVersion {
 }
 
 // TODO: async
-func VerificarConexaoIps(ips []string, destDomainNames []string, mq *MessageQueue) {
+func VerificarConexaoIps(ips []string, destDomainNames []string) {
 	// TODO: loop through destDomainNames
 	for _, ip := range ips {
 		var cmd *exec.Cmd
@@ -102,14 +102,14 @@ func VerificarConexaoIps(ips []string, destDomainNames []string, mq *MessageQueu
 		}
 		err := cmd.Run()
 		if err != nil {
-			mq.Notify("IP não utilizável: " + ip)
+			Info("IP não utilizável: " + ip)
 		}
 	}
 }
 
-func ConferirDns(dnsList []string, ips []string, mq *MessageQueue) {
+func ConferirDns(dnsList []string, ips []string) {
 	if len(dnsList) == 0 {
-		mq.Notify("Sem domínios para verificar.")
+		Info("Sem domínios para verificar.")
 	}
 
 	ipSet := make(map[string]bool)
@@ -120,7 +120,7 @@ func ConferirDns(dnsList []string, ips []string, mq *MessageQueue) {
 	for _, dns := range dnsList {
 		addrs, err := net.LookupHost(dns)
 		if err != nil {
-			mq.Notify("Erro ao resolver DNS: " + dns)
+			Error("Erro ao resolver DNS: " + dns)
 			continue
 		}
 		match := false
@@ -131,9 +131,9 @@ func ConferirDns(dnsList []string, ips []string, mq *MessageQueue) {
 			}
 		}
 		if match {
-			mq.Notify("DNS " + dns + " confere com IPs novos.")
+			Info("DNS " + dns + " confere com IPs novos.")
 		} else {
-			mq.Notify("DNS " + dns + " não confere com IPs novos.")
+			Info("DNS " + dns + " não confere com IPs novos.")
 		}
 	}
 }
