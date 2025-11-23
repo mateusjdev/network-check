@@ -1,3 +1,5 @@
-interface = "eth0"
+// interface = "eth0"
 destinationDomainNames = [ "google.com" ]
 dnsList = [ "example.com" ]
+telegramBotToken = "token"
+telegramChatID = 0123456789
