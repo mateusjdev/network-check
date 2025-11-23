@@ -83,6 +83,7 @@ func checkNewIpAddresses(mq *MessageQueue, interfaceName string) []string {
 	return ips
 }
 
+// TODO: mover para arquivo.go
 func checkOldIpAddresses(mq *MessageQueue) []string {
 	viperTmp := viper.New()
 	viperTmp.AddConfigPath("/var/tmp/")
@@ -105,7 +106,21 @@ func checkOldIpAddresses(mq *MessageQueue) []string {
 	return ips
 }
 
-func verificarDiferença(newIps, oldIps []string, mq *MessageQueue) {
+// TODO: mover para arquivo.go
+func salvarIps(newIps []string) error {
+	viperTmp := viper.New()
+	viperTmp.AddConfigPath("/var/tmp/")
+	viperTmp.SetConfigType("json")
+	viperTmp.SetConfigName("network-check.tmp")
+	viperTmp.Set("ips", newIps)
+	if err := viperTmp.SafeWriteConfig(); err != nil {
+		return err
+	}
+	// fmt.printf("Arquivo atualizado")
+	return nil
+}
+
+func verificarDiferença(newIps, oldIps []string, mq *MessageQueue) bool {
 	newSet := make(map[string]bool)
 	oldSet := make(map[string]bool)
 
@@ -118,18 +133,28 @@ func verificarDiferença(newIps, oldIps []string, mq *MessageQueue) {
 
 	if len(oldIps) == 0 && len(newIps) > 0 {
 		mq.Notify("Antes não havia IPs, agora há.")
+		return true
 	} else if len(oldIps) > 0 && len(newIps) == 0 {
 		mq.Notify("Antes havia IPs, agora não há.")
+		return true
 	} else {
+		var alteracoes = false
 		for ip := range newSet {
 			if !oldSet[ip] {
 				mq.Notify("Novo IP detectado: " + ip)
+				alteracoes = true
 			}
 		}
 		for ip := range oldSet {
 			if !newSet[ip] {
 				mq.Notify("IP removido: " + ip)
+				alteracoes = true
 			}
+		}
+		if alteracoes {
+			return true
+		} else {
+			return false
 		}
 	}
 }
@@ -194,6 +219,25 @@ func verificarDns(dnsList []string, ips []string, mq *MessageQueue) {
 	}
 }
 
+func checkIfaceExists(iface string) error {
+	var cmd *exec.Cmd = exec.Command("ip", "link", "show", iface)
+	err := cmd.Run()
+	if err != nil {
+		return fmt.Errorf("interface %s não funcional", iface)
+	}
+	return nil
+}
+
+func getDefaultInterface() (string, error) {
+	var cmd *exec.Cmd = exec.Command("ip", "route", "show", "default")
+	output, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	iface := strings.Split(string(output), " ")[4]
+	return iface, nil
+}
+
 func main() {
 	// TODO: Consider windows
 	viperCfg := viper.New()
@@ -210,9 +254,16 @@ func main() {
 	}
 
 	// Config file found and successfully parsed
-
-	viperCfg.SetDefault(CFG_INTERFACE, "eth0")
+	if iface, err := getDefaultInterface(); err != nil {
+		viperCfg.SetDefault(CFG_INTERFACE, "eth0")
+	} else {
+		viperCfg.SetDefault(CFG_INTERFACE, iface)
+	}
+	// TODO: Verificar se interface existe
 	cfgInterface := viperCfg.GetString(CFG_INTERFACE)
+	if err := checkIfaceExists(cfgInterface); err != nil {
+		panic(err)
+	}
 
 	viperCfg.SetDefault(CFG_DEST_DOMAIN_NAME, []string{"google.com"})
 	cfgDestinationDomainNames := viperCfg.GetStringSlice(CFG_DEST_DOMAIN_NAME)
@@ -223,7 +274,11 @@ func main() {
 	messageQueue.Notify("Using interface: " + cfgInterface)
 	newIps := checkNewIpAddresses(&messageQueue, cfgInterface)
 	oldIps := checkOldIpAddresses(&messageQueue)
-	verificarDiferença(newIps, oldIps, &messageQueue)
+	if verificarDiferença(newIps, oldIps, &messageQueue) {
+		if err := salvarIps(newIps); err != nil {
+			panic(err)
+		}
+	}
 	checkIpConnection(newIps, cfgDestinationDomainNames, &messageQueue)
 	verificarDns(cfgDnsList, newIps, &messageQueue)
 }
