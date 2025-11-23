@@ -1,0 +1,9 @@
+version: '3'
+
+vars:
+  BUILD_OUTPUT: "./out/ntest"
+
+tasks:
+  build:
+    cmds:
+      - go build -o {{ .BUILD_OUTPUT }}
