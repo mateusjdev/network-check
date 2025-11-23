@@ -1,6 +1,8 @@
-package main
+package internal
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestIsNonLoopbackOrLinkLocal(t *testing.T) {
 	testCases := []struct {
