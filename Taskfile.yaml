@@ -14,7 +14,7 @@ vars:
         echo " (dirty index)"
       fi
   GIT_STATUS: "commit {{.GIT_COMMIT}}{{.GIT_DIRTY}}"
-  BUILD_LDFLAGS: '-s -w'
+  BUILD_LDFLAGS: '-s -w -X "mateusjdev/network-check/internal.ApplicationVersion={{.GIT_TAG_VERSION}} - {{.GIT_STATUS}}"'
 
 tasks:
   internal-tidy:
