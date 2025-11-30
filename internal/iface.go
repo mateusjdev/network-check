@@ -108,6 +108,7 @@ func testarIp(ip string, domainName string) {
 // TODO: Add retries
 // TODO: loop through destDomainNames
 func VerificarConexaoIps(ips []string, destDomainNames []string) {
+	Info(fmt.Sprintf("Testando conexão com os %d IPs.", len(ips)))
 	const maxConcurrency = 8
 
 	semaphore := make(chan struct{}, maxConcurrency)

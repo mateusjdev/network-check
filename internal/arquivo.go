@@ -1,34 +1,36 @@
 package internal
 
 import (
+	"encoding/json"
 	"fmt"
-
-	"github.com/spf13/viper"
+	"os"
 )
 
 type IpAddressList []string
 
 // TODO: Substituir viper por outra biblioteca para salvar dados do runtime
 
-func CriarConfig() *viper.Viper {
-	viperTmp := viper.New()
-	viperTmp.AddConfigPath("/var/tmp/")
-	viperTmp.SetConfigType("json")
-	viperTmp.SetConfigName("network-check.tmp")
-	return viperTmp
-}
+const path = "/var/tmp/network-check.tmp.json"
 
 func LerIps() IpAddressList {
-	viperTmp := CriarConfig()
-	if err := viperTmp.ReadInConfig(); err != nil {
-		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
 			Info("O arquivo temporário não existe!")
-		} else {
-			panic(fmt.Errorf("fatal error config file: %w", err))
+			return IpAddressList{}
 		}
+		panic(fmt.Errorf("fatal error config file: %w", err))
 	}
 
-	ips := viperTmp.GetStringSlice("ips")
+	var payload struct {
+		Ips []string `json:"ips"`
+	}
+
+	if err := json.Unmarshal(data, &payload); err != nil {
+		panic(fmt.Errorf("fatal error parsing config file: %w", err))
+	}
+
+	ips := payload.Ips
 
 	if len(ips) == 0 {
 		Info("Não há IPs antigos no arquivo.")
@@ -38,12 +40,22 @@ func LerIps() IpAddressList {
 }
 
 func SalvarIps(ips IpAddressList) error {
-	viperTmp := CriarConfig()
-	viperTmp.Set("ips", ips)
-	if err := viperTmp.SafeWriteConfig(); err != nil {
+	payload := struct {
+		Ips IpAddressList `json:"ips"`
+	}{
+		Ips: ips,
+	}
+
+	data, err := json.MarshalIndent(payload, "", "  ")
+	if err != nil {
 		return err
 	}
-	// fmt.printf("Arquivo atualizado")
+
+	// os.WriteFile will create or override the file as needed
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		return err
+	}
+
 	return nil
 }
 
