@@ -12,8 +12,9 @@ func NewConsoleListener(level LogLevel) MessageListener {
 	}
 }
 
-func (listener consoleListener) Notify(mensagem string) {
+func (listener consoleListener) Notify(mensagem string) error {
 	fmt.Println(mensagem)
+	return nil
 }
 
 func (listener consoleListener) GetLogLevel() LogLevel {

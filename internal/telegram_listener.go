@@ -26,12 +26,13 @@ func NewTelegramListener(level LogLevel, token string, chatId int64) (MessageLis
 	}, nil
 }
 
-func (listener telegramListener) Notify(mensagem string) {
+func (listener telegramListener) Notify(mensagem string) error {
 	chat, err := listener.bot.ChatByID(listener.chatId)
 	if err != nil {
-		panic(err)
+		return err
 	}
 	listener.bot.Send(chat, mensagem)
+	return nil
 }
 
 func (listener telegramListener) GetLogLevel() LogLevel {

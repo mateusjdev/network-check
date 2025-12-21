@@ -44,7 +44,7 @@ type Message struct {
 }
 
 type MessageListener interface {
-	Notify(mensagem string)
+	Notify(mensagem string) error
 	GetLogLevel() LogLevel
 }
 
@@ -62,7 +62,12 @@ func Dispatch() {
 	for _, msg := range messages {
 		for _, listener := range listeners {
 			if msg.level <= listener.GetLogLevel() {
-				listener.Notify(fmt.Sprintf("%s %s", EmojiForLevel(msg.level), msg.message))
+				fmsg := fmt.Sprintf("%s %s", EmojiForLevel(msg.level), msg.message)
+				err := listener.Notify(fmsg)
+				if err != nil {
+					fallback("ERROR: Failed to log")
+					fallback(fmsg)
+				}
 			}
 		}
 	}
@@ -71,6 +76,12 @@ func Dispatch() {
 
 func AddMessageListener(listener MessageListener) {
 	listeners = append(listeners, listener)
+}
+
+// TODO: Use default listener (console)
+// Check if message already was logged to terminal/console
+func fallback(mensagem string) {
+	fmt.Println(mensagem)
 }
 
 func Alert(mensagem string) {
