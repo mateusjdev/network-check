@@ -10,19 +10,20 @@ type telegramListener struct {
 	chatId int64
 }
 
-func NewTelegramListener(level LogLevel, token string, chatId int64) MessageListener {
+func NewTelegramListener(level LogLevel, token string, chatId int64) (MessageListener, error) {
 	pref := telebot.Settings{
 		Token: token,
 	}
+	// TODO: If error, try again (connection reset by peer)
 	bot, err := telebot.NewBot(pref)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 	return telegramListener{
 		Level:  level,
 		bot:    bot,
 		chatId: chatId,
-	}
+	}, nil
 }
 
 func (listener telegramListener) Notify(mensagem string) {

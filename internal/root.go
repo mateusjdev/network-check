@@ -16,13 +16,16 @@ var rootCmd = &cobra.Command{
 		)
 
 		if config.TelegramBotToken != "" && config.TelegramChatID != 0 {
-			AddMessageListener(
-				NewTelegramListener(
-					WarningLevel,
-					config.TelegramBotToken,
-					config.TelegramChatID,
-				),
+			tgListener, err := NewTelegramListener(
+				WarningLevel,
+				config.TelegramBotToken,
+				config.TelegramChatID,
 			)
+			if err != nil {
+				Error(err.Error())
+			} else {
+				AddMessageListener(tgListener)
+			}
 		}
 		Info("Utilizando interface: " + config.Interface)
 		novosIps := VerificarEnderecosIface(config.Interface)
