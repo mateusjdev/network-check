@@ -1,5 +1,12 @@
-// interface = "eth0"
-destinationDomainNames = [ "google.com" ]
-dnsList = [ "example.com" ]
-telegramBotToken = "token"
-telegramChatID = 0123456789
+interface = "eth0"
+
+[connection]
+domains = [ "google.com" ]
+
+[dns]
+domains = [ "mydomain.com" ]
+interval = 3600
+
+[log.telegram]
+token = "token"
+chatId = 0123456789

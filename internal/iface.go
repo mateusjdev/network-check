@@ -131,9 +131,10 @@ func VerificarConexaoIps(ips []string, destDomainNames []string) {
 	Dispatch()
 }
 
-func ConferirDns(dnsList []string, ips []string) {
+func ConferirDns(dnsList []string, ips []string) error {
 	if len(dnsList) == 0 {
 		Info("Sem domínios para verificar.")
+		return nil
 	}
 
 	ipSet := make(map[string]bool)
@@ -145,7 +146,7 @@ func ConferirDns(dnsList []string, ips []string) {
 		addrs, err := net.LookupHost(dns)
 		if err != nil {
 			Error("Erro ao resolver DNS: " + dns)
-			continue
+			return err
 		}
 		match := false
 		for _, addr := range addrs {
@@ -160,4 +161,5 @@ func ConferirDns(dnsList []string, ips []string) {
 			Alert("DNS " + dns + " não confere com IPs novos.")
 		}
 	}
+	return nil
 }

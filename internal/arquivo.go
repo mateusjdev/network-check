@@ -2,51 +2,42 @@ package internal
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"time"
 )
 
 type IpAddressList []string
 
 // TODO: Substituir viper por outra biblioteca para salvar dados do runtime
 
+type Runtime struct {
+	Ips          *IpAddressList `json:"ips,omitempty"`
+	LastDnsCheck *int64         `json:"last_dns_check,omitempty"`
+}
+
 const path = "/var/tmp/network-check.tmp.json"
 
-func LerIps() IpAddressList {
+func lerRuntime() (*Runtime, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			Info("O arquivo temporário não existe!")
-			return IpAddressList{}
+			return nil, errors.New("file not exists")
 		}
 		panic(fmt.Errorf("fatal error config file: %w", err))
 	}
 
-	var payload struct {
-		Ips []string `json:"ips"`
-	}
-
-	if err := json.Unmarshal(data, &payload); err != nil {
+	runtime := Runtime{}
+	if err := json.Unmarshal(data, &runtime); err != nil {
 		panic(fmt.Errorf("fatal error parsing config file: %w", err))
 	}
 
-	ips := payload.Ips
-
-	if len(ips) == 0 {
-		Info("Não há IPs antigos no arquivo.")
-	}
-
-	return ips
+	return &runtime, nil
 }
 
-func SalvarIps(ips IpAddressList) error {
-	payload := struct {
-		Ips IpAddressList `json:"ips"`
-	}{
-		Ips: ips,
-	}
-
-	data, err := json.MarshalIndent(payload, "", "  ")
+func escreverRuntime(runtime *Runtime) error {
+	data, err := json.MarshalIndent(runtime, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -57,6 +48,51 @@ func SalvarIps(ips IpAddressList) error {
 	}
 
 	return nil
+}
+
+func LerTimestampConferirDns() time.Time {
+	runtime, err := lerRuntime()
+	if err != nil || runtime.LastDnsCheck == nil {
+		return time.Unix(0, 0)
+	}
+
+	timestamp := runtime.LastDnsCheck
+	return time.Unix(*timestamp, 0)
+}
+
+func SalvarTimestampConferirDns(timestamp time.Time) error {
+	var runtime *Runtime
+	runtime, _ = lerRuntime()
+	lastDnsCheck := timestamp.Unix()
+	if runtime == nil {
+		runtime = &Runtime{
+			LastDnsCheck: &lastDnsCheck,
+		}
+	} else {
+		runtime.LastDnsCheck = &lastDnsCheck
+	}
+	return escreverRuntime(runtime)
+}
+
+func LerIps() IpAddressList {
+	runtime, err := lerRuntime()
+	if err != nil || runtime.Ips == nil || len(*runtime.Ips) == 0 {
+		return IpAddressList{}
+	}
+	return *runtime.Ips
+}
+
+func SalvarIps(ips IpAddressList) error {
+	var runtime *Runtime
+	runtime, _ = lerRuntime()
+	if runtime == nil {
+		runtime = &Runtime{
+			Ips: &ips,
+		}
+	} else {
+		runtime.Ips = &ips
+	}
+	return escreverRuntime(runtime)
 }
 
 func VerificarDiferencaIps(newIps, oldIps []string) bool {

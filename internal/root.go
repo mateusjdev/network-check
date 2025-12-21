@@ -2,6 +2,7 @@ package internal
 
 import (
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 )
@@ -36,8 +37,16 @@ var rootCmd = &cobra.Command{
 			}
 		}
 
-		VerificarConexaoIps(novosIps, config.DestinationDomainNames)
-		ConferirDns(config.DnsList, novosIps)
+		VerificarConexaoIps(novosIps, config.ConnectionDomains)
+		// TODO: Se não há dns, ignorar testes
+		if LerTimestampConferirDns().Unix()+config.DnsInterval <= time.Now().Unix() {
+			err := ConferirDns(config.DnsDomains, novosIps)
+			if err == nil {
+				SalvarTimestampConferirDns(time.Now())
+			}
+		} else {
+			Info("Ignorando verificação de dns.")
+		}
 	},
 }
 
