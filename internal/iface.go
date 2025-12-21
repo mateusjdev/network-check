@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os/exec"
@@ -24,8 +25,11 @@ func LerInterfacePadrao() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	iface := strings.Split(string(output), " ")[4]
-	return iface, nil
+	ifaceDescription := strings.Split(string(output), " ")
+	if len(ifaceDescription) < 5 {
+		return "", errors.New("não foi possível ler a interface padrão")
+	}
+	return ifaceDescription[4], nil
 }
 
 func VerificarInterfaceValida(iface string) error {

@@ -45,6 +45,7 @@ func InicializarConfiguracao() Config {
 	// TODO: Verificar se interface existe
 	cfgInterface := viperCfg.GetString(CFG_INTERFACE)
 	if err := VerificarInterfaceValida(cfgInterface); err != nil {
+		Error("Não foi possível identificar a interface.")
 		panic(err)
 	}
 	viperCfg.SetDefault(CFG_DEST_DOMAIN_NAME, []string{"google.com"})
