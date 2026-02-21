@@ -1,0 +1,12 @@
+interface = "eth0" # Linux network interface.
+
+[connection]
+domains = [ "google.com" ] # Domain wich will be pinged to check network connectivity.
+
+[dns] # This will check if one of the domain ip match a interface IP.
+domains = [ "mydomain.com" ]
+interval = 3600 # Each run checks if this interval has passed from last check, if not, dns check will be ignored.
+
+[log.telegram] # Telegram notification, remove to ignore
+token = "token"
+chatId = 0123456789
